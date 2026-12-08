@@ -586,6 +586,20 @@ def summarize_shogi_results(results: list[dict[str, Any]]) -> pd.DataFrame:
     """将棋分類実験の結果をまとめた DataFrame を生成する．"""
     rows = []
     for res in results:
+        hist_df = res.get("history")
+        min_loss = float(res["min_test_loss"]) if "min_test_loss" in res else float("nan")
+        if "best_loss_epoch" in res and "acc_at_min_loss" in res:
+            best_loss_ep = int(res["best_loss_epoch"])
+            acc_at_min_loss = float(res["acc_at_min_loss"]) * 100.0
+        elif hist_df is not None and len(hist_df) > 0:
+            row_min = hist_df.loc[hist_df["test_loss"].idxmin()]
+            best_loss_ep = int(row_min["epoch"])
+            acc_at_min_loss = float(row_min["test_acc"]) * 100.0
+            min_loss = float(row_min["test_loss"])
+        else:
+            best_loss_ep = 0
+            acc_at_min_loss = float("nan")
+
         rows.append(
             {
                 "Model": res["model_name"],
@@ -595,6 +609,9 @@ def summarize_shogi_results(results: list[dict[str, Any]]) -> pd.DataFrame:
                 "Test Loss": res["test_loss"],
                 "Test Acc (%)": res["test_acc"] * 100.0,
                 "Best Test Acc (%)": res["best_test_acc"] * 100.0,
+                "Min Test Loss": min_loss,
+                "Best Loss Epoch": best_loss_ep,
+                "Acc at Min Loss (%)": acc_at_min_loss,
                 "Precision (%)": res["precision"] * 100.0,
                 "Recall (%)": res["recall"] * 100.0,
                 "F1 (%)": res["f1"] * 100.0,

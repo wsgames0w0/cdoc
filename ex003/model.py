@@ -83,10 +83,9 @@ class SADM(nn.Module):
         # output_conv が (B*T, 1, 9, 9) を出力するため平坦化後の入力次元は 1 * 9 * 9 = 81
         self.lstm = nn.LSTM(input_size=81, hidden_size=hidden_dim, batch_first=True)
         self.flatten = nn.Flatten()
-        self.fc1 = nn.Linear(hidden_dim * seq_len, 512)
+        self.fc1 = nn.Linear(hidden_dim * seq_len, 32)
         self.dropout = nn.Dropout(0.5)
-        self.fc2 = nn.Linear(512, 128)
-        self.fc3 = nn.Linear(128, 1)
+        self.fc2 = nn.Linear(32, 1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         b, t, c, h, w = x.shape
@@ -99,9 +98,7 @@ class SADM(nn.Module):
         x = self.fc1(x)
         x = self.dropout(x)
         x = F.relu(x)
-        x = self.fc2(x)
-        x = F.relu(x)
-        y = self.fc3(x)
+        y = self.fc2(x)
         return y
 
 

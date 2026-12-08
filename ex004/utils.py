@@ -388,3 +388,53 @@ def plot_ex004_learning_curves(
     save_path.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(save_path, dpi=200, bbox_inches="tight")
     plt.close(fig)
+
+
+def plot_ex004_model_comparison(
+    comp_df: pd.DataFrame,
+    save_path: str | Path,
+) -> None:
+    """全10条件（全体＋固定＋非重複固定＋動的）で 2DCNN+LSTM と 3DCNN の精度・非空精度・損失を並列比較する．"""
+    configure_japanese_font()
+    cond_order = list(dict.fromkeys(comp_df["Condition"].tolist()))
+    n_conds = len(cond_order)
+    fig_h = max(6.4, 0.62 * n_conds + 1.6)
+    fig, axes = plt.subplots(1, 3, figsize=(18.5, fig_h), sharey=True)
+
+    palette = {"提案手法 (2DCNN+LSTM)": "#4C72B0", "従来手法 (3DCNN)": "#DD8452"}
+    panels = [
+        ("Test Acc (%)", "全体テスト正解率 (%)", (50, 100), "%.2f%%", "lower right"),
+        ("Non-Empty Acc (%)", "非空対局のみ正解率 (%)", (50, 100), "%.2f%%", None),
+        ("Test Loss", "テスト損失 (BCE Loss, 低いほど良好)", (0, max(0.85, float(comp_df["Test Loss"].max()) * 1.18)), "%.4f", "upper right"),
+    ]
+
+    for idx, (col, title, xlim, fmt, legend_loc) in enumerate(panels):
+        ax = axes[idx]
+        sns.barplot(
+            data=comp_df,
+            x=col,
+            y="Condition",
+            order=cond_order,
+            hue="Arch",
+            hue_order=["提案手法 (2DCNN+LSTM)", "従来手法 (3DCNN)"],
+            ax=ax,
+            palette=palette,
+        )
+        ax.set_title(title, fontsize=11)
+        ax.set_xlabel(col)
+        ax.set_ylabel("")
+        ax.set_xlim(*xlim)
+        ax.grid(True, axis="x", linestyle="--", alpha=0.5)
+        for c in ax.containers:
+            ax.bar_label(c, fmt=fmt, padding=3, fontsize=7.8)
+        if legend_loc is None:
+            if ax.get_legend() is not None:
+                ax.get_legend().remove()
+        else:
+            ax.legend(title="モデル", loc=legend_loc, fontsize=8, framealpha=0.92)
+
+    plt.tight_layout()
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(save_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
