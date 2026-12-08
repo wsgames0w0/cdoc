@@ -556,6 +556,7 @@ def train_and_evaluate_shogi(
         model, test_loader, criterion, device, seq_len=seq_len, use_amp=use_amp
     )
     hist_df = pd.DataFrame(history)
+    best_loss_row = hist_df.loc[hist_df["test_loss"].idxmin()]
 
     return {
         "model_name": model_name,
@@ -567,6 +568,8 @@ def train_and_evaluate_shogi(
         "test_acc": float(final_eval["acc"]),
         "best_test_acc": float(hist_df["test_acc"].max()),
         "min_test_loss": float(hist_df["test_loss"].min()),
+        "best_loss_epoch": int(best_loss_row["epoch"]),
+        "acc_at_min_loss": float(best_loss_row["test_acc"]),
         "precision": final_eval["precision"],
         "recall": final_eval["recall"],
         "f1": final_eval["f1"],
@@ -634,6 +637,90 @@ def plot_ex003_curves(results: list[dict[str, Any]], save_path: str | Path) -> N
     plt.close(fig)
 
 
+def plot_ex003_dataset_ablation(ablation_df: pd.DataFrame, save_path: str | Path) -> None:
+    """データセット規模・分割方式ごとの Test Accuracy / Test Loss を原論文報告値と並べて可視化する．"""
+    configure_japanese_font()
+    fig, axes = plt.subplots(1, 2, figsize=(15, 5.8))
+
+    conds = list(dict.fromkeys(ablation_df["Condition"].tolist()))
+    models = ["従来手法 (3DCNN)", "提案手法 (2DCNN+LSTM)"]
+    x = np.arange(len(conds))
+    width = 0.36
+    colors = {"従来手法 (3DCNN)": "#4C72B0", "提案手法 (2DCNN+LSTM)": "#DD8452"}
+
+    # 左図: Test Accuracy (棒: Final Epoch, マーカー: Min Test Loss 時点)
+    for m_idx, m_name in enumerate(models):
+        sub = ablation_df[ablation_df["Model"] == m_name].set_index("Condition").reindex(conds)
+        offset = (m_idx - 0.5) * width
+        bars = axes[0].bar(
+            x + offset,
+            sub["Final Test Acc (%)"],
+            width=width,
+            color=colors[m_name],
+            alpha=0.88,
+            label=f"{m_name} (Final Ep10)",
+        )
+        axes[0].scatter(
+            x + offset,
+            sub["Acc at Min Loss (%)"],
+            color="black",
+            marker="D",
+            s=36,
+            zorder=5,
+            label="最小 Loss エポック時点" if m_idx == 0 else None,
+        )
+        axes[0].bar_label(bars, fmt="%.2f%%", padding=3, fontsize=8)
+
+    axes[0].axhline(93.19, color="#4C72B0", linestyle="--", linewidth=1.4, label="原論文 3DCNN (93.19%)")
+    axes[0].axhline(94.39, color="#DD8452", linestyle="--", linewidth=1.4, label="原論文 2DCNN+LSTM (94.39%)")
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels(conds, fontsize=8.5)
+    axes[0].set_ylim(84, 98)
+    axes[0].set_title("データセット規模・分割方式別のテスト正解率比較")
+    axes[0].set_ylabel("Test Accuracy (%)")
+    axes[0].grid(True, axis="y", linestyle="--", alpha=0.5)
+    axes[0].legend(loc="lower right", fontsize=7.8, framealpha=0.92)
+
+    # 右図: Test Loss (棒: Min Test Loss, マーカー: Final Epoch)
+    for m_idx, m_name in enumerate(models):
+        sub = ablation_df[ablation_df["Model"] == m_name].set_index("Condition").reindex(conds)
+        offset = (m_idx - 0.5) * width
+        bars = axes[1].bar(
+            x + offset,
+            sub["Min Test Loss"],
+            width=width,
+            color=colors[m_name],
+            alpha=0.88,
+            label=f"{m_name} (Min Loss)",
+        )
+        axes[1].scatter(
+            x + offset,
+            sub["Final Test Loss"],
+            color="crimson",
+            marker="X",
+            s=46,
+            zorder=5,
+            label="Final Ep10 損失" if m_idx == 0 else None,
+        )
+        axes[1].bar_label(bars, fmt="%.4f", padding=3, fontsize=8)
+
+    axes[1].axhline(0.1802, color="#4C72B0", linestyle="--", linewidth=1.4, label="原論文 3DCNN (0.1802)")
+    axes[1].axhline(0.1532, color="#DD8452", linestyle="--", linewidth=1.4, label="原論文 2DCNN+LSTM (0.1532)")
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(conds, fontsize=8.5)
+    axes[1].set_ylim(0.0, max(0.42, float(ablation_df["Final Test Loss"].max()) * 1.15))
+    axes[1].set_title("データセット規模・分割方式別のテスト損失比較")
+    axes[1].set_ylabel("Test BCE Loss (低いほど良好)")
+    axes[1].grid(True, axis="y", linestyle="--", alpha=0.5)
+    axes[1].legend(loc="upper right", fontsize=7.8, framealpha=0.92)
+
+    plt.tight_layout()
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(save_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_ex003_comparison_and_roc(results: list[dict[str, Any]], save_path: str | Path) -> None:
     """論文値との比較棒グラフおよび ROC 曲線を描画する．"""
     configure_japanese_font()
@@ -679,6 +766,90 @@ def plot_ex003_comparison_and_roc(results: list[dict[str, Any]], save_path: str 
     plt.close(fig)
 
 
+def plot_ex003_dataset_ablation(ablation_df: pd.DataFrame, save_path: str | Path) -> None:
+    """データセット規模・分割方式ごとの Test Accuracy / Test Loss を原論文報告値と並べて可視化する．"""
+    configure_japanese_font()
+    fig, axes = plt.subplots(1, 2, figsize=(15, 5.8))
+
+    conds = list(dict.fromkeys(ablation_df["Condition"].tolist()))
+    models = ["従来手法 (3DCNN)", "提案手法 (2DCNN+LSTM)"]
+    x = np.arange(len(conds))
+    width = 0.36
+    colors = {"従来手法 (3DCNN)": "#4C72B0", "提案手法 (2DCNN+LSTM)": "#DD8452"}
+
+    # 左図: Test Accuracy (棒: Final Epoch, マーカー: Min Test Loss 時点)
+    for m_idx, m_name in enumerate(models):
+        sub = ablation_df[ablation_df["Model"] == m_name].set_index("Condition").reindex(conds)
+        offset = (m_idx - 0.5) * width
+        bars = axes[0].bar(
+            x + offset,
+            sub["Final Test Acc (%)"],
+            width=width,
+            color=colors[m_name],
+            alpha=0.88,
+            label=f"{m_name} (Final Ep10)",
+        )
+        axes[0].scatter(
+            x + offset,
+            sub["Acc at Min Loss (%)"],
+            color="black",
+            marker="D",
+            s=36,
+            zorder=5,
+            label="最小 Loss エポック時点" if m_idx == 0 else None,
+        )
+        axes[0].bar_label(bars, fmt="%.2f%%", padding=3, fontsize=8)
+
+    axes[0].axhline(93.19, color="#4C72B0", linestyle="--", linewidth=1.4, label="原論文 3DCNN (93.19%)")
+    axes[0].axhline(94.39, color="#DD8452", linestyle="--", linewidth=1.4, label="原論文 2DCNN+LSTM (94.39%)")
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels(conds, fontsize=8.5)
+    axes[0].set_ylim(84, 98)
+    axes[0].set_title("データセット規模・分割方式別のテスト正解率比較")
+    axes[0].set_ylabel("Test Accuracy (%)")
+    axes[0].grid(True, axis="y", linestyle="--", alpha=0.5)
+    axes[0].legend(loc="lower right", fontsize=7.8, framealpha=0.92)
+
+    # 右図: Test Loss (棒: Min Test Loss, マーカー: Final Epoch)
+    for m_idx, m_name in enumerate(models):
+        sub = ablation_df[ablation_df["Model"] == m_name].set_index("Condition").reindex(conds)
+        offset = (m_idx - 0.5) * width
+        bars = axes[1].bar(
+            x + offset,
+            sub["Min Test Loss"],
+            width=width,
+            color=colors[m_name],
+            alpha=0.88,
+            label=f"{m_name} (Min Loss)",
+        )
+        axes[1].scatter(
+            x + offset,
+            sub["Final Test Loss"],
+            color="crimson",
+            marker="X",
+            s=46,
+            zorder=5,
+            label="Final Ep10 損失" if m_idx == 0 else None,
+        )
+        axes[1].bar_label(bars, fmt="%.4f", padding=3, fontsize=8)
+
+    axes[1].axhline(0.1802, color="#4C72B0", linestyle="--", linewidth=1.4, label="原論文 3DCNN (0.1802)")
+    axes[1].axhline(0.1532, color="#DD8452", linestyle="--", linewidth=1.4, label="原論文 2DCNN+LSTM (0.1532)")
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(conds, fontsize=8.5)
+    axes[1].set_ylim(0.0, max(0.42, float(ablation_df["Final Test Loss"].max()) * 1.15))
+    axes[1].set_title("データセット規模・分割方式別のテスト損失比較")
+    axes[1].set_ylabel("Test BCE Loss (低いほど良好)")
+    axes[1].grid(True, axis="y", linestyle="--", alpha=0.5)
+    axes[1].legend(loc="upper right", fontsize=7.8, framealpha=0.92)
+
+    plt.tight_layout()
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(save_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_shogi_confusion_matrices(results: list[dict[str, Any]], save_path: str | Path) -> None:
     """テストデータに対する混同行列を並べて可視化する．"""
     configure_japanese_font()
@@ -706,6 +877,90 @@ def plot_shogi_confusion_matrices(results: list[dict[str, Any]], save_path: str 
 
     for idx in range(n, len(axes_flat)):
         axes_flat[idx].axis("off")
+
+    plt.tight_layout()
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(save_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_ex003_dataset_ablation(ablation_df: pd.DataFrame, save_path: str | Path) -> None:
+    """データセット規模・分割方式ごとの Test Accuracy / Test Loss を原論文報告値と並べて可視化する．"""
+    configure_japanese_font()
+    fig, axes = plt.subplots(1, 2, figsize=(15, 5.8))
+
+    conds = list(dict.fromkeys(ablation_df["Condition"].tolist()))
+    models = ["従来手法 (3DCNN)", "提案手法 (2DCNN+LSTM)"]
+    x = np.arange(len(conds))
+    width = 0.36
+    colors = {"従来手法 (3DCNN)": "#4C72B0", "提案手法 (2DCNN+LSTM)": "#DD8452"}
+
+    # 左図: Test Accuracy (棒: Final Epoch, マーカー: Min Test Loss 時点)
+    for m_idx, m_name in enumerate(models):
+        sub = ablation_df[ablation_df["Model"] == m_name].set_index("Condition").reindex(conds)
+        offset = (m_idx - 0.5) * width
+        bars = axes[0].bar(
+            x + offset,
+            sub["Final Test Acc (%)"],
+            width=width,
+            color=colors[m_name],
+            alpha=0.88,
+            label=f"{m_name} (Final Ep10)",
+        )
+        axes[0].scatter(
+            x + offset,
+            sub["Acc at Min Loss (%)"],
+            color="black",
+            marker="D",
+            s=36,
+            zorder=5,
+            label="最小 Loss エポック時点" if m_idx == 0 else None,
+        )
+        axes[0].bar_label(bars, fmt="%.2f%%", padding=3, fontsize=8)
+
+    axes[0].axhline(93.19, color="#4C72B0", linestyle="--", linewidth=1.4, label="原論文 3DCNN (93.19%)")
+    axes[0].axhline(94.39, color="#DD8452", linestyle="--", linewidth=1.4, label="原論文 2DCNN+LSTM (94.39%)")
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels(conds, fontsize=8.5)
+    axes[0].set_ylim(84, 98)
+    axes[0].set_title("データセット規模・分割方式別のテスト正解率比較")
+    axes[0].set_ylabel("Test Accuracy (%)")
+    axes[0].grid(True, axis="y", linestyle="--", alpha=0.5)
+    axes[0].legend(loc="lower right", fontsize=7.8, framealpha=0.92)
+
+    # 右図: Test Loss (棒: Min Test Loss, マーカー: Final Epoch)
+    for m_idx, m_name in enumerate(models):
+        sub = ablation_df[ablation_df["Model"] == m_name].set_index("Condition").reindex(conds)
+        offset = (m_idx - 0.5) * width
+        bars = axes[1].bar(
+            x + offset,
+            sub["Min Test Loss"],
+            width=width,
+            color=colors[m_name],
+            alpha=0.88,
+            label=f"{m_name} (Min Loss)",
+        )
+        axes[1].scatter(
+            x + offset,
+            sub["Final Test Loss"],
+            color="crimson",
+            marker="X",
+            s=46,
+            zorder=5,
+            label="Final Ep10 損失" if m_idx == 0 else None,
+        )
+        axes[1].bar_label(bars, fmt="%.4f", padding=3, fontsize=8)
+
+    axes[1].axhline(0.1802, color="#4C72B0", linestyle="--", linewidth=1.4, label="原論文 3DCNN (0.1802)")
+    axes[1].axhline(0.1532, color="#DD8452", linestyle="--", linewidth=1.4, label="原論文 2DCNN+LSTM (0.1532)")
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(conds, fontsize=8.5)
+    axes[1].set_ylim(0.0, max(0.42, float(ablation_df["Final Test Loss"].max()) * 1.15))
+    axes[1].set_title("データセット規模・分割方式別のテスト損失比較")
+    axes[1].set_ylabel("Test BCE Loss (低いほど良好)")
+    axes[1].grid(True, axis="y", linestyle="--", alpha=0.5)
+    axes[1].legend(loc="upper right", fontsize=7.8, framealpha=0.92)
 
     plt.tight_layout()
     save_path = Path(save_path)

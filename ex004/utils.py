@@ -307,9 +307,11 @@ def plot_ex004_phase_comparison(
     comp_df: pd.DataFrame,
     save_path: str | Path,
 ) -> None:
-    """棋譜全体 vs 固定分割 vs 動的進行度分割の Test Accuracy / Loss を比較可視化する．"""
+    """棋譜全体 vs 重複/非重複固定分割 vs 動的進行度分割の Test Accuracy / Loss を比較可視化する．"""
     configure_japanese_font()
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
+    n_rows = len(comp_df)
+    fig_h = max(5.8, 0.58 * n_rows + 1.5)
+    fig, axes = plt.subplots(1, 2, figsize=(15.5, fig_h), sharey=True)
 
     sns.barplot(
         data=comp_df,
@@ -325,8 +327,10 @@ def plot_ex004_phase_comparison(
     axes[0].set_ylabel("")
     axes[0].set_xlim(50, 100)
     axes[0].grid(True, axis="x", linestyle="--", alpha=0.5)
+    if axes[0].get_legend() is not None:
+        axes[0].get_legend().remove()
     for c in axes[0].containers:
-        axes[0].bar_label(c, fmt="%.2f%%", padding=3, fontsize=8)
+        axes[0].bar_label(c, fmt="%.2f%%", padding=4, fontsize=8.5)
 
     sns.barplot(
         data=comp_df,
@@ -340,9 +344,11 @@ def plot_ex004_phase_comparison(
     axes[1].set_title("ex004: 局面フェーズ別 テスト損失比較 (BCE Loss)")
     axes[1].set_xlabel("テスト損失 (低いほど良好)")
     axes[1].set_ylabel("")
+    axes[1].set_xlim(0, max(0.76, float(comp_df["Test Loss"].max()) * 1.18))
     axes[1].grid(True, axis="x", linestyle="--", alpha=0.5)
     for c in axes[1].containers:
-        axes[1].bar_label(c, fmt="%.4f", padding=3, fontsize=8)
+        axes[1].bar_label(c, fmt="%.4f", padding=4, fontsize=8.5)
+    axes[1].legend(title="分割手法", loc="upper right", fontsize=8.5, framealpha=0.92)
 
     plt.tight_layout()
     save_path = Path(save_path)
