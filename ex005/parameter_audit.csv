@@ -1,0 +1,5 @@
+Model,trainable_params,total_params,buffers,params_and_buffers
+cdoc: Shogi3DCNN (T=128),4864897,4864897,0,4864897
+cdoc: SADM 2DCNN+LSTM (T=128),3707971,3707971,5400,3713371
+ebs: ShogiBehavioralStylometryModel (Backbone),9350396,9350396,3871630,13222026
+ebs: ShogiCheatDetectionModel (Full),9416445,9416445,3871630,13288075

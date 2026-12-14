@@ -1,9 +1,10 @@
 # チェス・将棋におけるニューラルネットワークを用いた不正検出および人間・AI 分類プロジェクト
 
-本プロジェクトは，オンラインチェスのチート検出論文（`ex001`〜`ex002`）および将棋対局者の人間・AI 分類論文と局面フェーズ分析（`ex003`〜`ex004`）を PyTorch（GPU 環境）で再現実装・検証したものである．
+本プロジェクトは，オンラインチェスのチート検出論文（`ex001`〜`ex002`），将棋対局者の人間・AI 分類論文と局面フェーズ分析（`ex003`〜`ex004`），および行動スタイロメトリに基づくソフト指し検出手法との横断比較検証（`ex005`）を PyTorch（GPU 環境）で実装・検証したものである．
 
 - **対象論文 1 (`ex001`–`ex002`)**: Reyhan Patria, Sean Favian, Anggoro Caturdewa, and Derwin Suhartono, *"Cheat Detection on Online Chess Games using Convolutional and Dense Neural Network"*, 2021 4th International Seminar on Research of Information Technology and Intelligent Systems (ISRITI), pp. 389–395, 2021.
 - **対象論文 2 (`ex003`–`ex004`)**: 渡部 朔冶, 安藤 慎吾, *「2DCNNとLSTMを用いた将棋対局者の人間とAIの分類手法」*, 2026年 電子情報通信学会ソサイエティ大会, N-1-35, p. 262, 2026.
+- **対象手法 3 (`ex005`)**: `ebs/ex005`（McIlroy-Young et al., NeurIPS 2021 の行動スタイロメトリ基盤を拡張した `ShogiCheatDetectionModel`）と `3DCNN`・`2DCNN+LSTM [SADM]` のクロスプロジェクト横断比較．
 
 ---
 
@@ -35,12 +36,18 @@
 │  ├─ cnn3d_results_summary.csv     # 実験4の 3DCNN 全9フェーズ結果
 │  ├─ non_overlap_results_summary.csv # 非重複固定分割 (1-40/41-80/81-120) 結果
 │  └─ all_models_comparison.csv     # 全20条件統合比較表 (2DCNN+LSTM vs 3DCNN)
+├─ ex005/                  # 実験5: ebs/ex005 と cdoc/ex003-004 の横断比較実験
+│  ├─ model.py             # EBS (SE-ResNet+Transformer+GE2E) 自己完結実装 & SADM/3DCNN 再エクスポート
+│  ├─ utils.py             # cdoc->ebs 変換・GE2E事前学習・部分窓/交絡/N局集約/年代・戦型解析
+│  ├─ ex005.ipynb          # 実験5の実行済みノートブック
+│  └─ *.csv                # 主比較・フェーズ3モデル比較・部分窓・交絡・集約・年代/戦型結果
 ├─ report/                 # レポートおよび実験結果図表
 │  ├─ img/                 # 各実験の学習曲線・混同行列・比較図
 │  ├─ ex001.md             # 実験1レポート
 │  ├─ ex002.md             # 実験2レポート
 │  ├─ ex003.md             # 実験3レポート
 │  ├─ ex004.md             # 実験4レポート
+│  ├─ ex005.md             # 実験5レポート
 │  └─ report.md            # プロジェクト総合レポート
 ├─ requirements.txt        # Python 依存パッケージ一覧
 ├─ LICENSE                 # MIT License
@@ -71,6 +78,7 @@ pip install -r requirements.txt
    - `ex002/ex002.ipynb`（チェス改善実験）
    - `ex003/ex003.ipynb`（将棋論文再現実験）
    - `ex004/ex004.ipynb`（将棋 序盤・中盤・終盤分割実験）
+   - `ex005/ex005.ipynb`（`ebs/ex005` と `cdoc/ex003-004` のクロスプロジェクト横断比較実験）
 
 ---
 
@@ -109,12 +117,25 @@ NVIDIA GeForce RTX 4080 上で各実験を評価した主要結果は以下の�
 | ex004 | **動的: 中盤 (1/3 <= 進行度 < 2/3)** [`2DCNN+LSTM` / `3DCNN`] | 3.43M / 2.36M | **0.4032** / 0.4696 | **82.19** / 80.80 | **82.19** / 80.85 | **0.9068** / 0.8878 | **82.19** / 80.80 |
 | ex004 | **動的: 終盤 (進行度 >= 2/3)** [`2DCNN+LSTM` / `3DCNN`] | 3.43M / 2.36M | **0.4603** / 0.5131 | **77.29** / 75.10 | **77.29** / 75.33 | **0.8617** / 0.8335 | **77.29** / 75.12 |
 
+### クロスプロジェクト横断比較（ex005: `ebs/ex005` vs `3DCNN`・`2DCNN+LSTM`）
+
+| モデル / 条件 | パラメータ数 | 学習時間 (s) | Test Loss | Test Acc (%) | ROC-AUC | PR-AUC | TPR@FPR<=1% (%) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **EBS-Transformer (Scratch, L=64)** | 9,416,445 | 102.1 | **0.1779** | **93.23** | **0.9820** | **0.9834** | **76.79** |
+| **EBS-Transformer (GE2E-FT, L=64)** | 9,416,445 | 101.9 | 0.1861 | 92.93 | 0.9800 | 0.9816 | 74.28 |
+| **3DCNN (128手)** [同一条件再評価] | 4,864,897 | 163.7 | 0.2698 | 91.72 | 0.9721 | 0.9740 | 72.18 |
+| **2DCNN+LSTM [SADM] (128手)** [同一条件再評価] | **3,707,971** | 817.1 | 0.2288 | 90.97 | 0.9704 | 0.9713 | 68.86 |
+| **EBS-Transformer (GE2E-FT, L=32, k=15)** | 9,416,445 | **59.4** | 0.3397 | 84.91 | 0.9297 | 0.9301 | 38.35 |
+| **GE2E-Pro 凍結プローブ (L=64)** | 513 | 16.4 | 0.3768 | 83.13 | 0.9181 | 0.9242 | 45.37 |
+| **着手頻度 LR (L=64)** | 7,129 | 1.5 | 0.4952 | 77.11 | 0.8485 | 0.8454 | 19.97 |
+
 詳細な分析と考察は各レポートを参照されたい：
 - [総合レポート (report/report.md)](report/report.md)
 - [実験1レポート (report/ex001.md)](report/ex001.md)
 - [実験2レポート (report/ex002.md)](report/ex002.md)
 - [実験3レポート (report/ex003.md)](report/ex003.md)
 - [実験4レポート (report/ex004.md)](report/ex004.md)
+- [実験5レポート (report/ex005.md)](report/ex005.md)
 
 ---
 
