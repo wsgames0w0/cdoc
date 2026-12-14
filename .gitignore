@@ -12,6 +12,7 @@ __pycache__/
 # Datasets, reference PDFs, and project prompt/policy files (excluded per common.md)
 datasets/
 ref/
+ebs/
 common.md
 prompt.md
 structure.md
